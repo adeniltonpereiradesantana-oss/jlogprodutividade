@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <?!= include('Estilo'); ?>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="logo">J</div>
+      <div>
+        <h1>Jlog – Produtividade</h1>
+        <div class="sub" id="subtitulo">Carregando dados…</div>
+      </div>
+    </div>
+    <nav class="abas" role="tablist">
+      <button class="aba on" data-aba="painel" role="tab">Painel</button>
+      <button class="aba" data-aba="atingimento" role="tab">Atingimento</button>
+      <button class="aba" data-aba="produtivos" role="tab">Produtivos</button>
+      <button class="aba" data-aba="fatores" role="tab">Regras</button>
+      <button class="aba" data-aba="calculadora" role="tab">Calculadora</button>
+      <button class="aba" data-aba="simulacao" role="tab">Simulação</button>
+      <button class="aba" data-aba="importar" role="tab">Importar</button>
+    </nav>
+  </header>
+
+  <!-- Filtros fixos (Painel e Atingimento) -->
+  <section class="filtros" id="filtros">
+    <div class="linha">
+      <label>Atividade
+        <select id="fAtividade"><option value="">Todas as atividades</option></select>
+      </label>
+      <label>De <input type="date" id="fDe"></label>
+      <label>Até <input type="date" id="fAte"></label>
+      <div class="atalhos">
+        <button class="btn" data-periodo="tudo">Todo o período</button>
+        <button class="btn" data-periodo="ultimo">Último dia</button>
+        <button class="btn" data-periodo="7">Últimos 7 dias</button>
+      </div>
+      <button class="btn lnk" id="limparTudo">Limpar filtros</button>
+    </div>
+    <div class="linha">
+      <span class="rot">Unidade de volume:</span>
+      <div class="chips" id="fUnidades"></div>
+    </div>
+    <div class="linha">
+      <span class="rot">Volume por operador-dia:</span>
+      <label class="inl">De <input type="number" min="0" step="any" id="fVolDe" placeholder="mínimo"></label>
+      <label class="inl">Até <input type="number" min="0" step="any" id="fVolAte" placeholder="máximo"></label>
+    </div>
+  </section>
+
+  <main>
+    <!-- PAINEL -->
+    <section class="tela" id="tela-painel">
+      <p class="lead" id="resumo"></p>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><h2>Operador-dias por atividade</h2><p class="nota">Clique numa barra para filtrar.</p><div class="graf alto"><canvas id="gAtividades"></canvas></div></div>
+        <div class="card"><h2 id="tDias">Operadores por dia</h2><p class="nota" id="nDias"></p><div class="graf"><canvas id="gDias"></canvas></div></div>
+      </div>
+      <div class="card so-ativ"><h2>Como o volume diário se distribui</h2><p class="nota">Operador-dias por faixa de volume. A linha tracejada é a média e a verde é a meta.</p><div class="graf"><canvas id="gDist"></canvas></div></div>
+      <div class="card">
+        <h2>Resumo por atividade</h2>
+        <p class="nota">Volume por operador-dia na unidade escolhida. Clique numa linha para filtrar.</p>
+        <div class="tabela"><table id="tbAtividades"><thead><tr>
+          <th>Cód.</th><th class="l">Atividade</th><th class="l">Unidade</th><th>Operador-dias</th><th>Operadores</th><th>Média/dia</th><th>25%</th><th>Mediana</th><th>75%</th><th>Média/hora</th><th>% c/ tempo</th><th>% refeita</th><th>Meta/dia</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Operadores</h2>
+        <p class="nota" id="nOperadores"></p>
+        <input type="search" class="busca" id="buscaOp" placeholder="Buscar operador…">
+        <div class="tabela"><table id="tbOperadores"><thead><tr>
+          <th class="l">Operador</th><th class="l">Código</th><th>Dias</th><th>Atividades</th><th>Horas c/ tempo</th><th>Volume</th><th>Média/dia</th><th>Média/hora</th><th>% da média</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ATINGIMENTO -->
+    <section class="tela" id="tela-atingimento" hidden>
+      <p class="lead" id="resumoAting"></p>
+      <div class="kpis" id="kpisAting"></div>
+      <div class="grid2">
+        <div class="card"><h2>Atingimento médio por atividade</h2><p class="nota">Média do % da meta por operador-dia. A linha marca 100%.</p><div class="graf alto"><canvas id="gAtingAtv"></canvas></div></div>
+        <div class="card"><h2>Atingimento médio por dia</h2><p class="nota">Barras: % médio da meta. Linha: % de operador-dias que bateram a meta.</p><div class="graf"><canvas id="gAtingDia"></canvas></div></div>
+      </div>
+      <div class="card">
+        <h2>Ranking de operadores</h2>
+        <p class="nota">Cada operador-dia é comparado com a meta da sua atividade, na unidade da meta. Abaixo de 80% em vermelho e a partir de 100% em verde.</p>
+        <input type="search" class="busca" id="buscaAting" placeholder="Buscar operador…">
+        <div class="tabela"><table id="tbAting"><thead><tr>
+          <th>#</th><th class="l">Operador</th><th class="l">Código</th><th>Dias c/ meta</th><th>Atingimento médio</th><th>Dias ≥ 100%</th><th>% dias na meta</th><th>Melhor dia</th><th>Pior dia</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Produtividade a pagar no período filtrado</h2>
+        <p class="nota" id="nPremio"></p>
+        <div class="tabela"><table id="tbPremio"><thead><tr>
+          <th>#</th><th class="l">Operador</th><th class="l">Código</th><th>Dias acima da meta</th><th>Dias</th><th>Dias pagos</th><th>A pagar (R$)</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Detalhe por operador-dia</h2>
+        <p class="nota">Linhas do filtro atual com meta cadastrada, da pior para a melhor.</p>
+        <div class="tabela"><table id="tbAtingDet"><thead><tr>
+          <th class="l">Data</th><th class="l">Operador</th><th>Cód.</th><th class="l">Atividade</th><th>Volume</th><th class="l">Unidade</th><th>Meta</th><th>Atingimento</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- METAS -->
+    <section class="tela" id="tela-metas" hidden>
+      <div class="card">
+        <h2>Metas por atividade</h2>
+        <p class="nota">Escolha a unidade e digite a meta por operador-dia. As colunas de referência usam todo o período da planilha, na unidade escolhida em cada linha. Meta vazia = sem meta.</p>
+        <div class="acoes">
+          <button class="btn" id="preencherMedia">Preencher vazias com a média</button>
+          <button class="btn" id="preencherDed">Preencher vazias com a média dos dias dedicados</button>
+          <span class="senha" id="boxSenhaMetas" hidden><input type="password" id="senhaMetas" placeholder="Senha"></span>
+          <button class="btn pri" id="salvarMetas">Salvar metas</button>
+          <span class="msg" id="msgMetas"></span>
+        </div>
+        <div class="tabela"><table id="tbMetas"><thead><tr>
+          <th>Cód.</th><th class="l">Atividade</th><th class="l">Unidade</th><th>Operador-dias</th><th>Média/dia</th><th>Média dias dedicados</th><th>Mediana</th><th>75%</th><th>Meta por dia</th><th></th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- FATORES (REGRAS) -->
+    <section class="tela" id="tela-fatores" hidden>
+      <div class="card">
+        <h2>Regras gerais</h2>
+        <p class="nota">Cada atividade tem uma <b>medida</b> e uma <b>meta por dia</b>. O % do dia é a soma, nas atividades que o operador fez, de quantidade ÷ meta (as atividades contam em paralelo). Cada dia é pago pelo que foi produzido nele; o total é a soma dos dias. A <b>escada</b> transforma esse % em R$: dentro de cada degrau o valor é proporcional ao % (como quantidade × fator).</p>
+        <div class="acoes">
+          <label class="inl"><input type="checkbox" id="pTudo"> Pagar tudo que produzir (sem corte mínimo)</label>
+          <label class="inl">Limite por dia (R$, 0 = sem limite) <input type="number" min="0" step="10" id="pLim"></label>
+          <label class="inl">Dias úteis no mês <input type="number" min="1" step="1" id="pDias"></label>
+          <label class="inl" title="Evita que um dia fora da curva (erro de lançamento ou volume atípico) puxe a média do mês inteiro">% máximo que um dia conta (0 = sem limite) <input type="number" min="0" step="10" id="pMaxDia"></label>
+        </div>
+        <div class="grid2" style="margin-top:6px">
+          <div>
+            <h3 class="sub3">Escada (% da meta → R$/dia no início do degrau)</h3>
+            <div class="tabela"><table id="tbEscada"><thead><tr><th>Início (% da meta)</th><th>R$/dia no início</th><th>R$/dia no fim do degrau</th><th></th></tr></thead><tbody></tbody></table></div>
+            <div class="acoes" style="margin-top:8px"><button class="btn" id="btnAddDegrau">+ Degrau</button><button class="btn" id="btnEscadaPadrao">Voltar à escada sugerida</button></div>
+          </div>
+          <div>
+            <h3 class="sub3">Sugestão de metas</h3>
+            <div class="acoes">
+              <label class="inl">Meta = percentil <input type="number" min="50" max="99" step="1" id="pPct"></label>
+              <label class="inl"><input type="checkbox" id="pDed"> pelos dias dedicados</label>
+            </div>
+            <div class="acoes">
+              <label class="inl" style="flex:1 1 300px">Não pagar estes usuários <input type="text" id="pExcluir" style="flex:1;font:inherit;padding:7px 10px;border:1px solid var(--borda);border-radius:8px"></label>
+            </div>
+            <div class="acoes">
+              <button class="btn" id="btnAnalisar">Sugerir medida e meta (todas)</button>
+            </div>
+          </div>
+        </div>
+        <div class="acoes">
+          <span class="senha" id="boxSenhaFat" hidden><input type="password" id="senhaFat" placeholder="Senha"></span>
+          <button class="btn pri" id="btnSalvarFat">Salvar regras</button>
+          <span class="msg" id="msgFat"></span>
+        </div>
+        <div class="kpis" id="kpisFat"></div>
+      </div>
+
+      <div class="card">
+        <h2>Medida e meta por atividade</h2>
+        <p class="nota">A meta é o volume por dia que vale 100%. “Ver escala” mostra a escada convertida para a medida da atividade (Início, Fim e Fator, como na tabela FATOR).</p>
+        <div class="tabela"><table id="tbFat"><thead><tr>
+          <th>Cód.</th><th class="l">Atividade</th><th>Op.-dias</th><th class="l">Medida</th><th>Meta (vol./dia)</th><th>Meta sugerida</th><th>% médio do dia</th><th>% dias ≥ meta</th><th>Custo/mês (R$)</th><th></th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="card" id="cardDetalhe">
+        <h2>Escala — <span id="detAtv">escolha uma atividade</span></h2>
+        <p class="nota" id="detNota"></p>
+        <h3 class="sub3">Qual medida usar</h3>
+        <div class="tabela"><table id="tbDet"><thead><tr>
+          <th class="l">Medida</th><th>% dias com valor</th><th>Mediana/dia</th><th>80%/dia</th><th>90%/dia</th><th>Correlação c/ tempo</th><th class="l">Observação</th><th></th>
+        </tr></thead><tbody></tbody></table></div>
+        <h3 class="sub3">Escala na medida <span id="detMedida">—</span></h3>
+        <div class="tabela"><table id="tbEscala"><thead><tr>
+          <th>% da meta</th><th>Início</th><th>Fim</th><th>Fator (R$ por unidade)</th><th>Valor no início (R$)</th><th>Operador-dias (só esta atividade)</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- CALCULADORA -->
+    <section class="tela" id="tela-calculadora" hidden>
+      <div class="card">
+        <h2>Calculadora do dia</h2>
+        <p class="nota">Digite o que o operador fez em cada atividade. Os % se somam e a escada define o valor.</p>
+        <div class="tabela"><table id="tbCalc"><thead><tr>
+          <th class="l">Atividade</th><th class="l">Medida</th><th>Quantidade</th><th>Meta</th><th>% da meta</th><th></th>
+        </tr></thead><tbody></tbody></table></div>
+        <div class="acoes" style="margin-top:10px"><button class="btn" id="btnCalcAdd">+ Atividade no dia</button></div>
+        <div class="kpis" id="kpisCalc"></div>
+        <p class="lead" id="calcFalta"></p>
+      </div>
+    </section>
+
+    <!-- SIMULAÇÃO -->
+    <section class="tela" id="tela-simulacao" hidden>
+      <p class="lead" id="simResumo"></p>
+      <div class="kpis" id="kpisSim"></div>
+      <div class="grid2">
+        <div class="card"><h2>Operadores por faixa</h2><p class="nota">Quantos operadores estão em cada degrau da escada (pelo % médio no período).</p><div class="graf"><canvas id="gSimDist"></canvas></div></div>
+        <div class="card"><h2>Custo mensal por atividade</h2><p class="nota">Projeção para o mês: valor pago no período ÷ dias com operação × dias úteis.</p><div class="graf alto"><canvas id="gSimAtv"></canvas></div></div>
+      </div>
+      <div class="card">
+        <h2>Por operador</h2>
+        <p class="nota">Clique no <b>+</b> para ver o dia a dia do operador. Mês projetado = média paga por dia trabalhado × dias úteis.</p>
+        <div class="acoes">
+          <input type="search" class="busca" id="buscaSim" placeholder="Buscar operador…" style="margin:0">
+          <label class="inl">De <input type="date" id="simDe"></label>
+          <label class="inl">Até <input type="date" id="simAte"></label>
+          <button class="btn" id="simTudo">Todo o período</button>
+          <button class="btn" id="simExpandir">Abrir todos</button>
+        </div>
+        <div class="tabela"><table id="tbSimOp"><thead><tr>
+          <th></th><th>#</th><th class="l">Operador</th><th class="l">Código</th><th>Dias</th><th>% médio da meta</th><th>Dias ≥ meta</th><th>R$/dia</th><th>R$ no período</th><th>R$ mês projetado</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Por atividade</h2>
+        <div class="tabela"><table id="tbSimAtv"><thead><tr>
+          <th>Cód.</th><th class="l">Atividade</th><th>Operador-dias</th><th>% da meta mediana</th><th>% da meta 80%</th><th>R$ no período</th><th>R$ mês</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PRODUTIVOS -->
+    <section class="tela" id="tela-produtivos" hidden>
+      <p class="lead" id="prodResumo"></p>
+      <div class="grid2">
+        <div class="card"><h2>Evolução diária da equipe</h2><p class="nota">Por dia: % médio da meta dos operadores e quantos passaram de 100%.</p><div class="graf"><canvas id="gProdDia"></canvas></div></div>
+        <div class="card"><h2 id="tProdOp">Evolução do operador</h2><p class="nota" id="nProdOp">Clique no nome de um operador da tabela para ver o dia a dia dele contra a escada.</p><div class="graf"><canvas id="gProdOp"></canvas></div></div>
+      </div>
+      <div class="fixo-prod" id="fixoProd">
+        <div class="kpis faixas" id="kpisProd"></div>
+        <div class="acoes barra-prod">
+          <input type="search" class="busca" id="buscaProd" placeholder="Buscar operador…" style="margin:0">
+          <span class="nota" id="prodFiltroTxt" style="margin:0"></span>
+          <button class="btn" id="prodExpandir">Abrir todos</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Produtivos</h2>
+        <p class="nota">A faixa é pelo % médio no período; o valor é a soma do que cada dia produziu. Abaixo do nome aparece a <b>atividade principal</b> (a que o operador mais fez); no dia a dia, o que ele produziu em outras atividades é convertido em volume equivalente da principal, pela proporção das metas. Clique numa faixa acima para filtrar e no <b>+</b> para ver o dia a dia. “Falta” = pontos percentuais até o próximo degrau. Tendência = % médio da 2ª metade dos dias − 1ª metade.</p>
+        <div class="tabela livre"><table id="tbProd" class="compacta"><thead><tr>
+          <th></th><th>#</th><th class="l">Operador</th><th>Dias</th><th class="l">Evolução</th><th>% médio</th><th class="l">Faixa</th><th>Falta</th><th>Próx. R$/dia</th><th>Tendência</th><th>R$/dia</th><th>R$ período</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- IMPORTAR -->
+    <section class="tela" id="tela-importar" hidden>
+      <div class="card">
+        <h2>Importar exportação do WMS</h2>
+        <p class="nota">Aceita .xlsx, .xls, .csv ou .txt com as mesmas colunas da aba Produtividade (Cód.Ativ., Descr.Atividade, Cód.Usuário, Nome Usuário, Data, Qtde…, Tempo Total de Execução).</p>
+        <div class="acoes">
+          <input type="file" id="arquivo" accept=".xlsx,.xls,.csv,.txt">
+        </div>
+        <div id="previa" class="previa" hidden></div>
+        <div class="acoes" id="boxImportar" hidden>
+          <label class="inl"><input type="radio" name="modo" value="mesclar" checked> Mesclar: troca só as datas que vieram no arquivo</label>
+          <label class="inl"><input type="radio" name="modo" value="substituir"> Substituir tudo</label>
+          <span class="senha" id="boxSenhaImp" hidden><input type="password" id="senhaImp" placeholder="Senha"></span>
+          <button class="btn pri" id="btnImportar">Importar</button>
+          <span class="msg" id="msgImp"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="carregando" id="carregando"><div class="spin"></div><span>Carregando…</span></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <?!= include('App'); ?>
+</body>
+</html>
